@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -36,11 +35,20 @@ func upload(args []string) error {
 		}
 	}
 	key := path.Join(strings.Trim(dir, "/"), filepath.Base(file))
-	endpoint, err := url.Parse(cosEndpoint)
-	if err != nil || endpoint.Scheme != "https" || endpoint.Host == "" {
-		return fmt.Errorf("无效的 cos.endpoint")
+	executable, err := os.Executable()
+	if err != nil {
+		return err
 	}
-	client := cos.NewClient(&cos.BaseURL{BucketURL: endpoint}, &http.Client{Timeout: 30 * time.Minute, Transport: &cos.AuthorizationTransport{SecretID: cosSecretID, SecretKey: cosSecretKey, SessionToken: cosToken}})
+	cfg, err := loadConfig(filepath.Join(filepath.Dir(executable), "config.json"))
+	if err != nil {
+		return err
+	}
+	client := cos.NewClient(&cos.BaseURL{BucketURL: cfg.bucketURL}, &http.Client{
+		Timeout: 30 * time.Minute,
+		Transport: &cos.AuthorizationTransport{
+			SecretID: cfg.SecretID, SecretKey: cfg.SecretKey, SessionToken: cfg.Token,
+		},
+	})
 	return put(client, file, key, os.Stderr)
 }
 
